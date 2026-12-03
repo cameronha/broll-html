@@ -17,7 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 _src = open(os.path.join(HERE, "captions.py")).read().rsplit("main()", 1)[0]
 cap = {}
 exec(_src, cap)
-cap["MAXC"] = 34                                   # Oren's lines run longer than Cam's top-strip captions
+cap["MAXC"] = 28                                   # Oren's lines run longer than Cam's top-strip captions
 
 S = 1080
 BOLD = "/Library/Fonts/LibreFranklin-Bold.ttf"
@@ -59,6 +59,49 @@ def render_oren(t, ph, ws, karaoke=False):
             d.text((xx + off[0], BASE_Y + off[1]), w, font=f, fill=col(c), anchor="ls")
             xx += widths[i] + sp
     shadowed(layer, draw)
+    return layer
+
+
+SFNS = "/System/Library/Fonts/SFNS.ttf"
+
+
+def sf(size, weight="Bold"):
+    f = ImageFont.truetype(SFNS, size)
+    try:
+        f.set_variation_by_name(weight)
+    except Exception:
+        pass
+    return f
+
+
+def tight(d, xy, text, f, fill, track, **kw):
+    """Draw text with negative tracking; keeps the font's kerning inside each prefix."""
+    x, y = xy
+    n = 0                                          # tracking only between letters, never around a space
+    for i, ch in enumerate(text):
+        if i and text[i - 1] != " " and ch != " ":
+            n += 1
+        d.text((x + f.getlength(text[:i]) - track * n, y), ch, font=f, fill=fill, anchor="ls", **kw)
+
+
+def render_oren2(t, ph, ws):
+    """Oren's real look: heavy SF, tight tracking, white, thin black edge + hard black shadow down-right."""
+    layer = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    cur = next((p for p in ph if p[0] <= t < p[1]), None)
+    if not cur:
+        return layer
+    f = sf(66)
+    track = 66 * 0.035
+    text = cur[2]
+    w = f.getlength(text) - track * sum(1 for i in range(1, len(text)) if text[i] != " " and text[i - 1] != " ")
+    x, y = (S - w) / 2, 905
+    sh = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(sh)
+    for k in range(0, 7):                         # solid extrusion from the letter to (4, 6)
+        tight(d, (x + k * 4 / 6, y + k), text, f, (0, 0, 0, 255), track, stroke_width=3, stroke_fill=(0, 0, 0, 255))
+    sh = sh.filter(ImageFilter.GaussianBlur(0.8))
+    layer.alpha_composite(sh)
+    tight(ImageDraw.Draw(layer), (x, y), text, f, WHITE, track)
     return layer
 
 
@@ -151,7 +194,9 @@ def main():
         t = n / fps
         base = Image.frombuffer("RGB", (S, S), buf).convert("RGBA")
         for st in styles:
-            if st == "oren":
+            if st == "oren2":
+                lay = render_oren2(t, ph, ws)
+            elif st == "oren":
                 lay = render_oren(t, ph, ws)
             elif st == "karaoke":
                 lay = render_oren(t, ph, ws, karaoke=True)
