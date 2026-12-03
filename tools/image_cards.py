@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Image cards over a talking-head clip (the "Oren John" move).
 
-A portrait card with rounded corners and a white border pops in at the left
-third. At the same frame the shot punches in and anchors left, so the speaker
-moves right and the card has room. Inside one card window the image can swap
+A portrait card with rounded corners and a white border slides up from below
+the frame into the left third (about 5 frames, ease-out; the image inside
+settles from a small zoom). On the same curve the shot punches in and anchors
+left, so the speaker moves right and the card has room. "entry": "pop" gives
+the rev1 pop-in with a hard punch-in instead. Inside one card window the image can swap
 on each named word (hard cuts). The card leaves on a hard cut.
 
 usage: python3 tools/image_cards.py SPEC.json OUT.mp4
@@ -34,12 +36,12 @@ num, den = map(int, fps_s.split("/"))
 fps = num / den
 
 
-def make_card(path):
-    """Cover-crop the image into the card, white border, rounded corners, soft shadow."""
+def make_card(path, z=1.0):
+    """Cover-crop the image into the card (z > 1 zooms the image inside), white border, rounded corners, soft shadow."""
     w, h, b, r = C["w"], C["h"], C["border"], C["radius"]
     im = Image.open(path).convert("RGB")
     iw, ih = w - 2 * b, h - 2 * b
-    s = max(iw / im.width, ih / im.height)
+    s = max(iw / im.width, ih / im.height) * z
     im = im.resize((round(im.width * s), round(im.height * s)), Image.LANCZOS)
     l, t = (im.width - iw) // 2, (im.height - ih) // 2
     im = im.crop((l, t, l + iw, t + ih))
@@ -60,9 +62,13 @@ def make_card(path):
     return card, pad
 
 
+ENTRY = spec.get("entry", "slide")          # slide (Oren) or pop (rev1)
+SLIDE = spec.get("slide_s", 0.22)           # entry length; Oren: about 5 frames
+INNER = spec.get("inner_zoom", 1.08)        # the image settles from this zoom inside the card
+
 cards = []
 for c in spec["cards"]:
-    imgs = [(t, *make_card(p)) for t, p in c["images"]]
+    imgs = [(t, p, *make_card(p)) for t, p in c["images"]]
     cards.append((c["t0"], c["t1"], imgs))
 
 
@@ -70,6 +76,11 @@ def ease_back(u):  # overshoot then settle
     u = min(max(u, 0), 1)
     c1 = 1.70158
     return 1 + (c1 + 1) * (u - 1) ** 3 + c1 * (u - 1) ** 2
+
+
+def ease_out(u):   # fast start, soft landing
+    u = min(max(u, 0), 1)
+    return 1 - (1 - u) ** 3
 
 
 rd = subprocess.Popen(["ffmpeg", "-v", "error", "-ss", str(start), "-t", str(dur), "-i", src,
@@ -89,20 +100,28 @@ while True:
     img = Image.frombuffer("RGB", (S, S), buf)
     on = next((c for c in cards if c[0] <= t < c[1]), None)
     if on:
-        big = img.resize((round(S * k), round(S * k)), Image.LANCZOS)
-        img = big.crop((0, oy, S, oy + S)).convert("RGBA")
         t0, _, imgs = on
-        _, card, pad = [x for x in imgs if x[0] <= t][-1] if any(x[0] <= t for x in imgs) else imgs[0]
-        u = (t - t0) / 0.28                      # pop-in over about 7 frames
-        sc = 0.9 + 0.1 * ease_back(u)
-        a = min(1.0, (t - t0) / 0.1)
-        cw, ch = round(card.width * sc), round(card.height * sc)
-        cc = card.resize((cw, ch), Image.LANCZOS)
-        if a < 1:
-            cc.putalpha(cc.getchannel("A").point(lambda v: int(v * a)))
-        cx = C["x"] - pad + (card.width - cw) // 2
-        cy = C["y"] - pad + (card.height - ch) // 2
-        img.alpha_composite(cc, (cx, cy))
+        u = ease_out((t - t0) / SLIDE) if ENTRY == "slide" else 1.0
+        kk = 1 + (k - 1) * u                     # the punch-in rides the same curve as the card
+        big = img.resize((round(S * kk), round(S * kk)), Image.LANCZOS)
+        yy = round(oy * u)
+        img = big.crop((0, yy, S, yy + S)).convert("RGBA")
+        cur = [x for x in imgs if x[0] <= t]
+        ti, path, card, pad = cur[-1] if cur else imgs[0]
+        if ENTRY == "slide":
+            if u < 1 and ti == t0:
+                card, pad = make_card(path, 1 + (INNER - 1) * (1 - u))
+            cy = C["y"] - pad + round((S - C["y"] + 20) * (1 - u))   # from just below the frame
+            img.alpha_composite(card, (C["x"] - pad, cy))
+        else:
+            uu = (t - t0) / 0.28
+            sc = 0.9 + 0.1 * ease_back(uu)
+            a = min(1.0, (t - t0) / 0.1)
+            cw, ch = round(card.width * sc), round(card.height * sc)
+            cc = card.resize((cw, ch), Image.LANCZOS)
+            if a < 1:
+                cc.putalpha(cc.getchannel("A").point(lambda v: int(v * a)))
+            img.alpha_composite(cc, (C["x"] - pad + (card.width - cw) // 2, C["y"] - pad + (card.height - ch) // 2))
         img = img.convert("RGB")
     wr.stdin.write(img.tobytes())
     n += 1
