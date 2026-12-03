@@ -1,6 +1,6 @@
 ---
 name: talking-head-broll
-description: Turn one of Cam's talking-head videos into a finished post with cut-paper SVG b-roll, cast heads (incl. Cam's likeness), paper-tag titles, color grade, voice EQ/compression, a music bed, tight trims and a split-frame thumbnail in the first frames. Use when Cam gives a talking-head video file and wants b-roll, titles, music, a thumbnail, or "the Leon treatment" / "do it like the last one".
+description: Turn one of Cam's talking-head videos into a finished post with cut-paper SVG b-roll, cast heads (incl. Cam's likeness), paper-tag titles, color grade, voice EQ/compression, a music bed, tight trims and a split-frame thumbnail in the first frames. Use when Cam gives a talking-head video file and wants b-roll, titles, music, a thumbnail, or "the Leon treatment" / "the Oren treatment" / "do it like the last one".
 ---
 
 # Talking-head b-roll (save points `save-leon-rev22`, `save-report-rev5`, `save-trash-rev3`; updated 2026-10-28)
@@ -48,6 +48,13 @@ Video JSON paths use `$BROLL_RAW`, `$BROLL_MEDIA` and `$BROLL_OUT` (Cam's values
 5. **Render:** `python3 svgpieces.py scenes/X.svg RIG rig && python3 render.py RIG OUT.mp4` (titles come out as alpha `.mov`). 2 or 3 at a time, in the background, retry once. Make a contact strip and look at it.
 6. **Settings + finish:** write `videos/NAME.json` (overlays in ORIGINAL footage time), run `python3 tools/talkinghead.py videos/NAME.json REV`. Transcribe the output, check a frame strip, `open -a "QuickTime Player"` the video and `open` the thumbnail.
 7. **Save:** commit after each rev; after Cam approves, tag `save-NAME-revN`. Add one line to memory `project-broll-html.md`.
+
+## The Oren treatment (approved 2026-12-03)
+
+Slide-up image cards plus hard-shadow subtitles, copied from Oren John. A separate pass, not yet in `talkinghead.py`.
+- Cards: `python3 tools/image_cards.py SPEC.json OUT.mp4` (spec format in the script header; example `$BROLL_OUT/60-image-cards/spec.json`). Card on the exact word it names; swaps on each item of a spoken list.
+- Subtitles: `python3 tools/caption_styles.py WORDS.srt IN.mp4 OUTDIR oren2` (writes `OUTDIR/subs-oren2.mp4`). WORDS.srt = Whisper `-osrt -ml 1` of IN.
+- Details and verdicts: memory `project-oren-treatment.md`.
 
 ## Captions and title placement
 
