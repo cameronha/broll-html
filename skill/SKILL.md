@@ -53,7 +53,16 @@ Video JSON paths use `$BROLL_RAW`, `$BROLL_MEDIA` and `$BROLL_OUT` (Cam's values
 
 Slide-up image cards plus hard-shadow subtitles, copied from Oren John. A separate pass, not yet in `talkinghead.py`.
 - Cards: `python3 tools/image_cards.py SPEC.json OUT.mp4` (spec format in the script header; example `$BROLL_OUT/60-image-cards/spec.json`). Card on the exact word it names; swaps on each item of a spoken list.
-- Subtitles: `python3 tools/caption_styles.py WORDS.srt IN.mp4 OUTDIR oren2` (writes `OUTDIR/subs-oren2.mp4`). WORDS.srt = Whisper `-osrt -ml 1` of IN.
+- Card photos (Cam picks, never me):
+  1. Write a `"queries"` list into the spec, one per card image in time order (`"a | b"` = two searches). Lean toward the literal thing in the spoken line (a camera, an audience, a mic). This is a preference, not a rule: a metaphor photo can work, but a campfire for "tell a good story" did not. When a metaphor is the only idea, put a literal search next to it in the same slot ("a | b") so Cam can choose.
+     Library still photos are not in the CLIP index (only video frames): for photos, read the library CSV or the ~/Pictures folders and add them to the sheet by hand. Speech-to-text writes IPADE as "EPA".
+  2. `python3 tools/card_images.py sheet SPEC.json OUT.html`, then `open -a "Google Chrome" OUT.html`. Cam clicks one photo per row and pastes back `PICKS: 0=id, 1=id, ...`.
+  3. `python3 tools/card_images.py get SPEC.json "PICKS: ..." OUT.json` (OUT.json = the cache `sheet` writes next to OUT.html; saves API calls) downloads only the picks into `img/` and writes them into the spec. Then render the cards.
+  `ov:QUERY` searches Openverse (Flickr/Wikimedia CC, no key, credits to `img/credits.txt`). Tried on the trust video 2026-12-04: Cam picked none ("not aligning").
+  Source is Unsplash (key `UNSPLASH_ACCESS_KEY` in `~/.config/keys/.env`, demo limit 50 requests/hour; Pexels paused new keys Dec 2026).
+- Subtitles: `python3 tools/caption_styles.py WORDS.srt IN.mp4 OUTDIR oren2` (writes `OUTDIR/subs-oren2.mp4`). WORDS.srt = Whisper `-osrt -ml 1` of IN. Whisper writes "ActionWorks"; fix it to "Actionworks". Start the video right where the first word starts (see step 2). Per video, `OREN2_SIZE=54 OREN2_Y=975` (default 66 / 905) makes the line smaller and lower, e.g. when the cat sits under it (front-page video, 2026-12-04). Not a rule yet.
+- Film look (optional, Cam's favorite): `python3 tools/film_looks.py WORDS.srt SUBBED.mp4 OUTDIR gate35 --frame-only` (writes `OUTDIR/film-gate35.mp4`; `--frame-only` skips the test title and subtitles). Order: cards -> oren2 subs -> film look. A 68 s video takes about 9 min in all. `gate35` in `tools/film_looks.py` (35mm grain plate at 25% strength by default (Cam chose 25% over 50% and 100%, 2026-12-04; env GRAIN=1 = old full strength), halation, teal/amber; no gate weave, Cam said no). For a final edit, prefer the 35mm plate in Final Cut over baking grain into the export.
+- Files: render intermediates to the scratchpad, not `$BROLL_OUT`. Test grids only (CRF 20). When Cam approves a version, list the superseded files and delete them with his OK.
 - Details and verdicts: memory `project-oren-treatment.md`.
 
 ## Captions and title placement
